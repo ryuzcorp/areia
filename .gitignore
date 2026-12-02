@@ -1,2 +1,11 @@
+# Dependencies — reinstall with `bun install`.
+node_modules/
+
+# Library build output (`bun run build`).
+dist/
+
+# Renders and replay directories.
 out/
+
+# `npm pack` tarballs.
 *.tgz

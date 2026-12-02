@@ -167,11 +167,10 @@ The `Areia Demo` font face in `release.css` loads
 `assets/DejaVuSans.ttf`; the redistribution license sits next to the font at
 `assets/DejaVu-LICENSE`.
 
-### `render.json` v4 fields
+### `render.json` fields
 
 ```ts
 {
-  version: 4,
   timeline: { name, width, height, frameRate, duration },
   input: { params, prepared },   // frozen JSON: params plus one entry per prepare lookup
   checksums: string[],          // one sample hash per frame, from the frozen headless bundle
@@ -181,8 +180,6 @@ The `Areia Demo` font face in `release.css` loads
   encoding: { encoder: "webcodecs", codec: "avc", bitrate, container: "mp4", frameRate, width, height, frames },
 }
 ```
-
-`verify` requires `version: 4`. There is no `ffmpeg` field anywhere.
 
 ### The export ports
 

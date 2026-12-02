@@ -22,8 +22,7 @@ export interface ManifestInput {
   readonly prepared: Readonly<Record<string, unknown>>;
 }
 
-export interface RenderManifestV4 {
-  readonly version: 4;
+export interface RenderManifest {
   readonly timeline: TimelineMeta;
   readonly input: ManifestInput;
   readonly checksums: readonly string[];
@@ -86,16 +85,15 @@ function failInvalid(message: string): never {
 
 /** Manifest object with keys inserted in canonical (interface) order. */
 export function buildManifestObject(parts: {
-  readonly timeline: RenderManifestV4["timeline"];
-  readonly input: RenderManifestV4["input"];
-  readonly checksums: RenderManifestV4["checksums"];
-  readonly entries: RenderManifestV4["entries"];
-  readonly files: RenderManifestV4["files"];
-  readonly renderer: RenderManifestV4["renderer"];
-  readonly encoding: RenderManifestV4["encoding"];
-}): RenderManifestV4 {
+  readonly timeline: RenderManifest["timeline"];
+  readonly input: RenderManifest["input"];
+  readonly checksums: RenderManifest["checksums"];
+  readonly entries: RenderManifest["entries"];
+  readonly files: RenderManifest["files"];
+  readonly renderer: RenderManifest["renderer"];
+  readonly encoding: RenderManifest["encoding"];
+}): RenderManifest {
   return {
-    version: 4,
     timeline: parts.timeline,
     input: parts.input,
     checksums: parts.checksums,
@@ -112,7 +110,7 @@ export function buildManifestObject(parts: {
  */
 export async function writeManifestFile(
   directory: string,
-  manifest: RenderManifestV4,
+  manifest: RenderManifest,
 ): Promise<{ readonly id: string; readonly manifestPath: string }> {
   const bytes = Buffer.from(JSON.stringify(manifest), "utf8");
   const id = sha256Hex(bytes);
@@ -122,7 +120,7 @@ export async function writeManifestFile(
 }
 
 interface VerifiedManifest {
-  readonly manifest: RenderManifestV4;
+  readonly manifest: RenderManifest;
   readonly directory: string;
 }
 
@@ -146,7 +144,6 @@ async function loadVerified(renderJsonPath: string): Promise<VerifiedManifest> {
     failInvalid(`invalid manifest: ${renderJsonPath}`);
   }
   const m = parsed as {
-    readonly version?: unknown;
     readonly timeline?: unknown;
     readonly input?: unknown;
     readonly checksums?: unknown;
@@ -155,9 +152,6 @@ async function loadVerified(renderJsonPath: string): Promise<VerifiedManifest> {
     readonly renderer?: unknown;
     readonly encoding?: unknown;
   };
-  if (m.version !== 4) {
-    failInvalid(`unsupported manifest version: ${String(m.version)}`);
-  }
   const timeline = m.timeline as {
     readonly name?: unknown;
     readonly width?: unknown;
@@ -329,7 +323,7 @@ async function loadVerified(renderJsonPath: string): Promise<VerifiedManifest> {
       failInvalid(`manifest hash mismatch: ${rel}`);
     }
   }
-  return { manifest: parsed as RenderManifestV4, directory };
+  return { manifest: parsed as RenderManifest, directory };
 }
 
 function asManifestInvalid(error: unknown, fallback: string): ManifestInvalid {
@@ -338,7 +332,7 @@ function asManifestInvalid(error: unknown, fallback: string): ManifestInvalid {
 }
 
 /**
- * Verify `render.json`: version, timeline, input, checksums, entry listing, bundle
+ * Verify `render.json`: timeline, input, checksums, entry listing, bundle
  * containment (including symlink escape), and sha256 of every file. Never
  * imports bundled code.
  */
@@ -360,7 +354,7 @@ export function verifyDirectory(dir: string): Effect.Effect<VerifiedManifest, Ma
 export type FrozenVideoApi = typeof Video;
 
 export interface LoadedFrozen {
-  readonly manifest: RenderManifestV4;
+  readonly manifest: RenderManifest;
   readonly timeline: AnyTimeline;
   readonly Video: FrozenVideoApi;
   readonly snapshot: Snapshot<AnyTimeline>;
@@ -441,6 +435,6 @@ export class ManifestStore extends Context.Service<ManifestStore, {
     { readonly id: string; readonly manifestPath: string },
     BuildFailed | ManifestInvalid
   >;
-  readonly verify: (renderJsonPath: string) => Effect.Effect<RenderManifestV4, ManifestInvalid>;
-  readonly read: (dir: string) => Effect.Effect<RenderManifestV4, ManifestInvalid>;
+  readonly verify: (renderJsonPath: string) => Effect.Effect<RenderManifest, ManifestInvalid>;
+  readonly read: (dir: string) => Effect.Effect<RenderManifest, ManifestInvalid>;
 }>()("areia/ManifestStore") {}

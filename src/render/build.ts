@@ -11,7 +11,7 @@ import { build } from "vite";
 import { BuildFailed } from "./errors.ts";
 import { ManifestInvalid } from "./errors.ts";
 import type { AnyTimeline, Snapshot } from "../index.ts";
-import type { FrozenModule, RenderManifestV4 } from "./manifest.ts";
+import type { FrozenModule, RenderManifest } from "./manifest.ts";
 import { defaultEncodeSettings } from "../export/index.ts";
 import type { VideoCodec } from "../export/index.ts";
 import {
@@ -47,7 +47,7 @@ export interface FreezeInput {
 export interface FreezeResult {
   readonly id: string;
   readonly directory: string;
-  readonly manifest: RenderManifestV4;
+  readonly manifest: RenderManifest;
   readonly htmlPath: string;
   readonly jsPath: string;
 }

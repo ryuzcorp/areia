@@ -5,8 +5,8 @@
   "license": "MIT",
   "author": "Ryuz <ryuzer@proton.me>",
   "repository": {
-    "type": "git+https://github.com/ryuzcorp/labs.git",
-    "directory": "areia"
+    "type": "git",
+    "url": "git+https://github.com/ryuzcorp/areia.git"
   },
   "type": "module",
   "bin": {

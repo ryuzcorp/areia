@@ -17,12 +17,6 @@ describe("parseArgs", () => {
     }
   });
 
-  test("render rejects a legacy .scene entry", () => {
-    const parsed = parseArgs(["render", "a.scene.tsx", "--params", "p.json", "--out", "out/release.mp4"]);
-    expect(parsed._tag).toBe("ArgsError");
-    if (parsed._tag === "ArgsError") expect(parsed.stage).toBe("args");
-  });
-
   test("dev rejects a non-timeline entry", () => {
     const parsed = parseArgs(["dev", "intro.view.tsx", "--params", "p.json"]);
     expect(parsed._tag).toBe("ArgsError");

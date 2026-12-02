@@ -8,7 +8,7 @@ import type { Browser, Page } from "playwright";
 import { CaptureFailed, EncodingFailed, ManifestInvalid } from "./errors.ts";
 import { serveBundle } from "./serve.ts";
 import { verifyManifest } from "./manifest.ts";
-import type { RenderManifestV4 } from "./manifest.ts";
+import type { RenderManifest } from "./manifest.ts";
 import type { VideoCodec } from "../export/index.ts";
 import { trackPartial } from "./interrupt.ts";
 
@@ -58,13 +58,13 @@ interface AreiaWindow {
 
 interface HostPage {
   readonly page: Page;
-  readonly manifest: RenderManifestV4;
+  readonly manifest: RenderManifest;
   readonly directory: string;
 }
 
 /** Serve the verified bundle and open a page on it. Caller owns the scope. */
 function openBundlePage(
-  manifest: RenderManifestV4,
+  manifest: RenderManifest,
   directory: string,
 ): Effect.Effect<HostPage, CaptureFailed, Scope> {
   return Effect.gen(function* () {
