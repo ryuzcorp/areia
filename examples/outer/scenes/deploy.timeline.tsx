@@ -22,41 +22,44 @@ interface BuildStep {
 const PROMPT_TEXT =
   "Make a pre-order page for Maple Street Bakery. Saturday pickup, 9 to 12. Email me each order."
 
+// Locked to the 120 BPM beat grid (15 frames = 1 beat, 60 frames = 1 bar).
+// Local frame 240 = global frame 360 = exact 31.0s main drop in the soundtrack!
+// Local frames 180–240 = the 2-second (-24 dB) held quiet breath before the reveal.
 const STEPS: readonly BuildStep[] = [
   {
     title: "Read the request",
     activeLabel: "Reading the request",
     log: "pre-order page · pickup slots · order email",
     time: "0:03",
-    frameAt: 64,
+    frameAt: 68,
   },
   {
     title: "Created the app",
     activeLabel: "Creating the app",
     log: "maple-street-bakery · 14 files",
     time: "0:12",
-    frameAt: 94,
+    frameAt: 98,
   },
   {
     title: "Added a database and sign-in",
     activeLabel: "Adding a database and sign-in",
     log: "tables: loaves, slots, orders",
     time: "0:27",
-    frameAt: 126,
+    frameAt: 128,
   },
   {
     title: "Checked the build",
     activeLabel: "Checking the build",
     log: "check passed · screenshot looks right",
     time: "0:45",
-    frameAt: 162,
+    frameAt: 158,
   },
   {
     title: "Deployed",
     activeLabel: "Deploying to outer.now",
     log: "maple-street-bakery.outer.now · 200",
     time: "0:58",
-    frameAt: 198,
+    frameAt: 188,
   },
 ]
 
@@ -91,7 +94,7 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: "#2b2930",
     borderRadius: 28,
-    boxShadow: "0 52px 104px -44px rgba(20, 19, 16, 0.56)",
+    boxShadow: "0 48px 96px -40px rgba(20, 19, 16, 0.54)",
     overflow: "hidden",
     display: "flex",
     flexDirection: "column",
@@ -266,6 +269,9 @@ const styles = stylex.create({
   logNow: {
     color: "#f4f1ea",
   },
+  logReady: {
+    color: "#7fd9a8",
+  },
   appWrap: {
     height: "100%",
     backgroundColor: "#fbfaf7",
@@ -380,6 +386,7 @@ const styles = stylex.create({
     color: "#145935",
   },
   motion: (opacity: number, transform: string) => ({ opacity, transform }),
+  rackFocus: (opacity: number, filter: string) => ({ opacity, filter }),
   fadeOnly: (opacity: number) => ({ opacity }),
   textColor: (color: string) => ({ color }),
   dotBg: (backgroundColor: string) => ({ backgroundColor }),
@@ -404,11 +411,17 @@ const styles = stylex.create({
   }),
 })
 
+/**
+ * Shots 2–3 (0:04–0:18, 7 bars @ 120 BPM).
+ * Fincher principle: locked-off static frame while the agent builds and holds a quiet
+ * 2-second breath (frames 180–240 = song 29s–31s). On the exact 31.0s main drop (f=240),
+ * one sealed slow push-in + subtle rack focus brings the live Maple Street Bakery app forward.
+ */
 export const Deploy = Timeline.define({
   name: "OuterDeploy",
   resolution: { width: WIDTH, height: HEIGHT },
   frameRate: FPS,
-  duration: 390,
+  duration: 436,
   params: Schema.Struct({
     mcpUrl: Schema.String,
   }),
@@ -421,13 +434,13 @@ export const Deploy = Timeline.define({
 }).make({
   init: () => ({ step: 0, live: false, ordered: false }),
   markers: () => [
-    Marker.at(64, DeployMarker.StepAdvanced({ step: 1 })),
-    Marker.at(94, DeployMarker.StepAdvanced({ step: 2 })),
-    Marker.at(126, DeployMarker.StepAdvanced({ step: 3 })),
-    Marker.at(162, DeployMarker.StepAdvanced({ step: 4 })),
-    Marker.at(198, DeployMarker.StepAdvanced({ step: 5 })),
-    Marker.at(224, DeployMarker.LiveReached()),
-    Marker.at(286, DeployMarker.OrderPlaced()),
+    Marker.at(68, DeployMarker.StepAdvanced({ step: 1 })),
+    Marker.at(98, DeployMarker.StepAdvanced({ step: 2 })),
+    Marker.at(128, DeployMarker.StepAdvanced({ step: 3 })),
+    Marker.at(158, DeployMarker.StepAdvanced({ step: 4 })),
+    Marker.at(188, DeployMarker.StepAdvanced({ step: 5 })),
+    Marker.at(248, DeployMarker.LiveReached()),
+    Marker.at(308, DeployMarker.OrderPlaced()),
   ],
   evolve: {
     StepAdvanced: ($, { step }) => $.evolve({ step }),
@@ -435,39 +448,50 @@ export const Deploy = Timeline.define({
     OrderPlaced: ($) => $.evolve({ ordered: true }),
   },
   derive: ({ frame }) => {
-    const enter = tween(frame, 0, 22, easeOutQuint)
-    const exit = 1 - tween(frame, 374, 390, easeInOutQuint)
-    const promptPct = tween(frame, 14, 58, (t) => t)
+    const promptPct = tween(frame, 14, 60, (t) => t)
     const chars = Math.round(promptPct * PROMPT_TEXT.length)
-    const caretVisible = frame >= 14 && frame < 64 && Math.floor(frame / 7) % 2 === 0
+    const caretVisible = frame >= 14 && frame < 68 && Math.floor(frame / 7) % 2 === 0
 
-    // Smooth quintic expansion when Live hits: steps tuck into a 66px summary bar
-    const liveFocus = tween(frame, 224, 252, easeInOutQuint)
+    // Exact 31.0s main drop reveal (local frame 248 = global frame 360):
+    // Steps smoothly tuck into the summary strip while a single sealed slow push-in
+    // settles from 1.0 -> 1.028 and racks focus subtly onto the live app.
+    const liveFocus = tween(frame, 248, 274, easeInOutQuint)
+    const pushIn = tween(frame, 248, 398, easeOutQuint)
+    const panelScale = 1 + pushIn * 0.028
+    const panelShiftY = -pushIn * 10
     const stepsHeight = 310 - liveFocus * 244
-    const appIn = tween(frame, 228, 254, easeOutQuint)
-    const toastSpring = tween(frame, 286, 308, (t) => easeOutBack(t, 1.0))
-    const toastAlpha = tween(frame, 286, 302, easeOutQuint)
-    const btnPop = tween(frame, 286, 304, (t) => easeOutBack(t, 1.4))
+    const appIn = tween(frame, 252, 276, easeOutQuint)
+
+    // Subtle rack-focus softening on the prompt chrome once the live app takes the stage
+    const chromeBlur = liveFocus * 1.4
+    const chromeOpacity = 1 - liveFocus * 0.32
+
+    const toastSpring = tween(frame, 308, 330, (t) => easeOutBack(t, 1.0))
+    const toastAlpha = tween(frame, 308, 324, easeOutQuint)
+    const btnPop = tween(frame, 308, 326, (t) => easeOutBack(t, 1.4))
 
     const stepScales = STEPS.map((s) =>
-      frame >= s.frameAt ? 0.8 + 0.2 * tween(frame, s.frameAt, s.frameAt + 14, (t) => easeOutBack(t, 1.5)) : 1,
+      frame >= s.frameAt
+        ? 0.8 + 0.2 * tween(frame, s.frameAt, s.frameAt + 12, (t) => easeOutBack(t, 1.5))
+        : 1,
     )
 
     return {
-      stageOpacity: enter * exit,
-      panelY: (1 - enter) * 40 - (1 - exit) * 20,
-      panelScale: 0.965 + enter * 0.035,
+      panelTransform: `translateY(${panelShiftY}px) scale(${panelScale})`,
+      chromeOpacity,
+      chromeFilter: chromeBlur > 0.1 ? `blur(${chromeBlur}px)` : "none",
       promptShown: PROMPT_TEXT.slice(0, chars),
       caretVisible,
       stepsHeight,
-      stepsListOpacity: 1 - tween(frame, 224, 240, easeOutQuint),
-      summaryOpacity: tween(frame, 236, 254, easeOutQuint),
+      stepsListOpacity: 1 - tween(frame, 248, 262, easeOutQuint),
+      summaryOpacity: tween(frame, 260, 276, easeOutQuint),
       appOpacity: appIn,
-      appY: (1 - appIn) * 22,
+      appY: (1 - appIn) * 20,
       toastOpacity: toastAlpha,
-      toastY: (1 - toastSpring) * 16,
-      orderBtnScale: frame >= 286 ? 0.92 + 0.08 * btnPop : 1,
+      toastY: (1 - toastSpring) * 14,
+      orderBtnScale: frame >= 308 ? 0.92 + 0.08 * btnPop : 1,
       stepScales,
+      holdingBeforeDrop: frame >= 188 && frame < 248,
     }
   },
   view: ({ params, state, derived }) => {
@@ -475,13 +499,8 @@ export const Deploy = Timeline.define({
     const doneSteps = STEPS.slice(0, state.step)
 
     return (
-      <section {...stylex.attrs(styles.stage, styles.fadeOnly(derived.stageOpacity))}>
-        <div
-          {...stylex.attrs(
-            styles.panel,
-            styles.motion(1, `translateY(${derived.panelY}px) scale(${derived.panelScale})`),
-          )}
-        >
+      <section {...stylex.attrs(styles.stage)}>
+        <div {...stylex.attrs(styles.panel, styles.motion(1, derived.panelTransform))}>
           <div {...stylex.attrs(styles.panelBar)}>
             <span {...stylex.attrs(styles.panelBarLeft)}>
               <span>Agent session</span>
@@ -499,11 +518,16 @@ export const Deploy = Timeline.define({
                   styles.dotBg(state.live ? "#2fa36b" : "#8b83ff"),
                 )}
               />
-              {state.live ? "Live" : "Building"}
+              {state.live ? "Live" : derived.holdingBeforeDrop ? "Ready" : "Building"}
             </span>
           </div>
 
-          <p {...stylex.attrs(styles.panelAsk)}>
+          <p
+            {...stylex.attrs(
+              styles.panelAsk,
+              styles.rackFocus(derived.chromeOpacity, derived.chromeFilter),
+            )}
+          >
             {derived.promptShown}
             {derived.caretVisible ? <span {...stylex.attrs(styles.caret)} /> : null}
           </p>
@@ -638,9 +662,15 @@ export const Deploy = Timeline.define({
                     <span>{s.log}</span>
                   </li>
                 ))}
-                <li {...stylex.attrs(styles.logLine, styles.logNow)}>
-                  {STEPS[activeIndex]!.activeLabel}…
-                </li>
+                {derived.holdingBeforeDrop ? (
+                  <li {...stylex.attrs(styles.logLine, styles.logReady)}>
+                    Ready · Opening live app…
+                  </li>
+                ) : (
+                  <li {...stylex.attrs(styles.logLine, styles.logNow)}>
+                    {STEPS[activeIndex]!.activeLabel}…
+                  </li>
+                )}
               </ul>
             )}
           </div>

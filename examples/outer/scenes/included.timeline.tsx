@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex"
 import * as Schema from "effect/Schema"
 import { Marker } from "areia"
 import { Timeline } from "areia/dom"
-import { FPS, HEIGHT, WIDTH, easeOutQuint, steppedReel, tween } from "../tokens.ts"
+import { FPS, HEIGHT, WIDTH, easeOutQuint, steppedReel, steppedReelVelocity, tween } from "../tokens.ts"
 
 export const IncludedMarker = Marker.TaggedEnum({})
 
@@ -169,6 +169,7 @@ const styles = stylex.create({
     top: number,
     opacity: number,
     transform: string,
+    filter: string,
     backgroundColor: string,
     borderColor: string,
     boxShadow: string,
@@ -176,6 +177,7 @@ const styles = stylex.create({
     top,
     opacity,
     transform,
+    filter,
     backgroundColor,
     borderColor,
     boxShadow,
@@ -184,31 +186,40 @@ const styles = stylex.create({
   badgeTone: (backgroundColor: string, color: string) => ({ backgroundColor, color }),
 })
 
+/**
+ * Shot 5 (0:28–0:36, 4 bars @ 120 BPM).
+ * Left column holds completely locked-off as the reference plane; right column steps
+ * strictly vertically on exact 1.0s (2-beat) intervals with optical shallow depth of field
+ * (soft blur on out-of-focus neighbors, razor-sharp center focus). Zero fake 3D skew.
+ */
 export const Included = Timeline.define({
   name: "OuterIncluded",
   resolution: { width: WIDTH, height: HEIGHT },
   frameRate: FPS,
-  duration: 210,
+  duration: 256,
   params: Schema.Struct({}),
   state: Schema.Struct({}),
   markers: IncludedMarker,
 }).make({
   init: () => ({}),
   derive: ({ frame }) => {
-    const h1 = tween(frame, 0, 22, easeOutQuint)
-    const h2 = tween(frame, 8, 30, easeOutQuint)
-    const reelEnter = tween(frame, 4, 24, easeOutQuint)
-    const reel = steppedReel(frame, 6, 26, 14, FEATURES.length - 1)
+    const h1 = tween(frame, 6, 24, easeOutQuint)
+    const h2 = tween(frame, 12, 30, easeOutQuint)
+    const reelEnter = tween(frame, 4, 22, easeOutQuint)
+    // 8 features over 240 frames (8.0s): exact 30-frame (2-beat @ 120 BPM) step period starting on f=8 (global f=840)
+    const reel = steppedReel(frame, 8, 30, 14, FEATURES.length - 1)
+    const reelVel = steppedReelVelocity(frame, 8, 30, 14, FEATURES.length - 1)
     const activeIdx = Math.min(FEATURES.length - 1, Math.round(reel))
     const fillPct = ((reel + 1) / FEATURES.length) * 100
 
     return {
       h1Opacity: h1,
-      h1Y: (1 - h1) * 96,
+      h1Y: (1 - h1) * 72,
       h2Opacity: h2,
-      h2Y: (1 - h2) * 96,
+      h2Y: (1 - h2) * 72,
       reelEnter,
       reel,
+      reelVel,
       activeIdx,
       fillPct,
     }
@@ -260,11 +271,13 @@ export const Included = Timeline.define({
           if (dist > 2.2) return null
           const focus = Math.max(0, 1 - dist)
           const top = Math.round(HEIGHT / 2 - CARD_HEIGHT / 2 + delta * CARD_PITCH)
-          const scale = 0.91 + focus * 0.09
-          const baseAlpha = 0.24 + focus * 0.76
+          const scale = 0.94 + focus * 0.06
+          const baseAlpha = 0.28 + focus * 0.72
           const edgeFade = Math.max(0, 1 - Math.max(0, dist - 1.05) * 1.1)
           const opacity = baseAlpha * edgeFade * derived.reelEnter
           const isFocused = focus > 0.55
+          // Optical shallow depth-of-field on out-of-focus neighbors + subtle velocity shutter blur
+          const dofBlur = (1 - focus) * 2.4 + derived.reelVel * 2.8
 
           return (
             <div
@@ -275,9 +288,10 @@ export const Included = Timeline.define({
                   top,
                   opacity,
                   `scale(${scale})`,
+                  dofBlur > 0.15 ? `blur(${dofBlur}px)` : "none",
                   isFocused ? "#ffffff" : "#f4f1ea",
                   isFocused ? "#d4cffc" : "#ddd8cc",
-                  isFocused ? "0 30px 64px -32px rgba(24, 18, 96, 0.26)" : "none",
+                  isFocused ? "0 28px 56px -28px rgba(24, 18, 96, 0.24)" : "none",
                 ),
               )}
             >

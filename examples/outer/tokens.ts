@@ -54,6 +54,13 @@ export function tween(
   return ease((frame - start) / (end - start))
 }
 
+/** Smooth bell pulse on [0, 1] peaking at 1.0 at t=0.5 (for velocity-based motion blur). */
+export function bellPulse(t: number): number {
+  const c = clamp01(t)
+  const b = 4 * c * (1 - c)
+  return b * b
+}
+
 /**
  * Stepped reel position: smoothly glides from step k to k+1 using `easeInOutQuint`
  * over `glideFrames`, then holds cleanly at k+1 for the remainder of `stepPeriod`.
@@ -75,4 +82,26 @@ export function steppedReel(
   if (local <= hold) return idx
   const t = (local - hold) / glideFrames
   return idx + easeInOutQuint(t)
+}
+
+/**
+ * Normalized instantaneous velocity [0..1] during a `steppedReel` glide,
+ * peaking at 1.0 at the midpoint of each glide (used for subtle shutter motion blur
+ * and dynamic 3D tilt during fast transitions).
+ */
+export function steppedReelVelocity(
+  frame: number,
+  startFrame: number,
+  stepPeriod: number,
+  glideFrames: number,
+  maxStep: number,
+): number {
+  if (frame <= startFrame) return 0
+  const elapsed = frame - startFrame
+  const idx = Math.floor(elapsed / stepPeriod)
+  if (idx >= maxStep) return 0
+  const local = elapsed - idx * stepPeriod
+  const hold = Math.max(0, stepPeriod - glideFrames)
+  if (local <= hold) return 0
+  return bellPulse((local - hold) / glideFrames)
 }

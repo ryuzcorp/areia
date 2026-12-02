@@ -36,6 +36,13 @@ const styles = stylex.create({
     fontFamily: '"Outer Sans", ui-sans-serif, system-ui, sans-serif',
     overflow: "hidden",
   },
+  ambientGlow: {
+    position: "absolute",
+    inset: 0,
+    backgroundImage:
+      "radial-gradient(circle 680px at 88% 46%, rgba(61, 46, 242, 0.16) 0%, rgba(20, 19, 16, 0) 72%)",
+    pointerEvents: "none",
+  },
   field: {
     position: "absolute",
     inset: 0,
@@ -50,6 +57,16 @@ const styles = stylex.create({
     width: 500,
     height: 555,
     imageRendering: "pixelated",
+    pointerEvents: "none",
+  },
+  bottomScrim: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 360,
+    backgroundImage:
+      "linear-gradient(to top, rgba(20, 19, 16, 0.98) 0%, rgba(20, 19, 16, 0.9) 46%, rgba(20, 19, 16, 0.38) 78%, rgba(20, 19, 16, 0) 100%)",
     pointerEvents: "none",
   },
   content: {
@@ -137,19 +154,26 @@ const styles = stylex.create({
     listStyleType: "none",
     borderTopWidth: 1,
     borderTopStyle: "solid",
-    borderTopColor: "#2e2c28",
+    borderTopColor: "rgba(242, 239, 232, 0.22)",
     fontSize: 28,
+    fontWeight: 500,
     lineHeight: 1.35,
-    color: "#c4bfb5",
+    color: "#ebe7de",
   },
   motion: (opacity: number, transform: string) => ({ opacity, transform }),
 })
 
+/**
+ * Shot 7 (0:44–0:50, 3 bars @ 120 BPM on the musical breakdown).
+ * Motivated single-source indigo glow behind the dithered mark, soft bottom gradient scrim
+ * for footer contrast, and a calm sealed pull-back that settles completely still for the
+ * final 2.5 seconds as the soundtrack fades to silence.
+ */
 export const Closing = Timeline.define({
   name: "OuterClosing",
   resolution: { width: WIDTH, height: HEIGHT },
   frameRate: FPS,
-  duration: 210,
+  duration: 189,
   params: Schema.Struct({
     url: Schema.String,
     mcpUrl: Schema.String,
@@ -161,26 +185,29 @@ export const Closing = Timeline.define({
 }).make({
   init: () => ({}),
   derive: ({ frame }) => {
-    const l1 = tween(frame, 4, 26, easeOutQuint)
-    const l2 = tween(frame, 16, 38, easeOutQuint)
-    const ditherAlpha = tween(frame, 6, 42, easeOutQuint) * 0.56
-    const ditherScale = 0.94 + tween(frame, 6, 44, (t) => easeOutBack(t, 0.8)) * 0.06
-    const ctaSpring = tween(frame, 40, 66, (t) => easeOutBack(t, 0.9))
-    const ctaAlpha = tween(frame, 40, 60, easeOutQuint)
-    const factsIn = tween(frame, 66, 92, easeOutQuint)
+    const l1 = tween(frame, 10, 30, easeOutQuint)
+    const l2 = tween(frame, 21, 42, easeOutQuint)
+    const ditherAlpha = tween(frame, 8, 44, easeOutQuint) * 0.56
+    // One sealed, flat parallax settle (finishes cleanly by f=114 so the final 2.5s hold dead still)
+    const settle = tween(frame, 8, 114, easeOutQuint)
+    const ditherShiftX = (1 - settle) * 28
+    const ditherScale = 1.03 - settle * 0.03
+    const ctaSpring = tween(frame, 42, 66, (t) => easeOutBack(t, 0.8))
+    const ctaAlpha = tween(frame, 42, 60, easeOutQuint)
+    const factsIn = tween(frame, 60, 84, easeOutQuint)
 
     return {
       l1Opacity: l1,
-      l1Y: (1 - l1) * 120,
+      l1Y: (1 - l1) * 116,
       l2Opacity: l2,
-      l2Y: (1 - l2) * 120,
+      l2Y: (1 - l2) * 116,
       ditherOpacity: ditherAlpha,
-      ditherScale,
+      ditherTransform: `translateX(${ditherShiftX}px) scale(${ditherScale})`,
       ctaOpacity: ctaAlpha,
-      ctaY: (1 - ctaSpring) * 28,
-      ctaScale: 0.95 + ctaSpring * 0.05,
+      ctaY: (1 - ctaSpring) * 24,
+      ctaScale: 0.96 + ctaSpring * 0.04,
       factsOpacity: factsIn,
-      factsY: (1 - factsIn) * 20,
+      factsY: (1 - factsIn) * 16,
     }
   },
   generators: {
@@ -223,6 +250,8 @@ export const Closing = Timeline.define({
   },
   view: ({ params, derived, generators }) => (
     <section {...stylex.attrs(styles.stage)}>
+      <div {...stylex.attrs(styles.ambientGlow)} />
+
       <svg {...stylex.attrs(styles.field)} viewBox="0 0 1920 1080">
         {generators.pixels.map((p, i) => (
           <rect
@@ -240,13 +269,15 @@ export const Closing = Timeline.define({
       <img
         {...stylex.attrs(
           styles.ditherMark,
-          styles.motion(derived.ditherOpacity, `scale(${derived.ditherScale})`),
+          styles.motion(derived.ditherOpacity, derived.ditherTransform),
         )}
         src={markDither}
         alt=""
         width={500}
         height={555}
       />
+
+      <div {...stylex.attrs(styles.bottomScrim)} />
 
       <div {...stylex.attrs(styles.content)}>
         <div {...stylex.attrs(styles.mainBlock)}>

@@ -26,7 +26,15 @@ const styles = stylex.create({
     justifyContent: "center",
     overflow: "hidden",
   },
+  vignette: {
+    position: "absolute",
+    inset: 0,
+    backgroundImage:
+      "radial-gradient(ellipse 85% 85% at 50% 45%, rgba(255, 255, 255, 0.04) 0%, rgba(10, 6, 56, 0.34) 100%)",
+    pointerEvents: "none",
+  },
   header: {
+    position: "relative",
     display: "flex",
     alignItems: "baseline",
     justifyContent: "space-between",
@@ -43,9 +51,10 @@ const styles = stylex.create({
   headerTag: {
     fontFamily: '"Outer Mono", ui-monospace, Menlo, monospace',
     fontSize: 26,
-    color: "rgba(244, 242, 255, 0.72)",
+    color: "rgba(244, 242, 255, 0.76)",
   },
   stepsGrid: {
+    position: "relative",
     display: "grid",
     gridTemplateColumns: "1fr 1fr 1fr",
     columnGap: 40,
@@ -134,7 +143,7 @@ const styles = stylex.create({
     marginTop: 18,
     fontFamily: '"Outer Mono", ui-monospace, Menlo, monospace',
     fontSize: 22,
-    color: "rgba(244, 242, 255, 0.72)",
+    color: "rgba(244, 242, 255, 0.74)",
   },
   chatWrap: {
     display: "flex",
@@ -218,11 +227,17 @@ const styles = stylex.create({
   dotBg: (backgroundColor: string) => ({ backgroundColor }),
 })
 
+/**
+ * Shot 6 (0:36–0:44, 4 bars @ 120 BPM).
+ * Kubrick/Fincher locked-off architectural symmetry: the camera holds completely still
+ * while steps 1 -> 2 -> 3 stage left-to-right on exact 120 BPM bars (f=0, f=60, f=120)
+ * and their live UI widgets fire on exact beats. Zero artificial 3D skew.
+ */
 export const How = Timeline.define({
   name: "OuterHow",
   resolution: { width: WIDTH, height: HEIGHT },
   frameRate: FPS,
-  duration: 210,
+  duration: 257,
   params: Schema.Struct({
     mcpUrl: Schema.String,
   }),
@@ -234,44 +249,38 @@ export const How = Timeline.define({
 }).make({
   init: () => ({ copied: false, linkLive: false }),
   markers: () => [
-    Marker.at(48, HowMarker.McpCopied()),
-    Marker.at(126, HowMarker.LinkLive()),
+    Marker.at(38, HowMarker.McpCopied()),
+    Marker.at(158, HowMarker.LinkLive()),
   ],
   evolve: {
     McpCopied: ($) => $.evolve({ copied: true }),
     LinkLive: ($) => $.evolve({ linkLive: true }),
   },
   derive: ({ frame }) => {
-    const titleIn = tween(frame, 0, 20, easeOutQuint)
-    const s1 = tween(frame, 8, 34, (t) => easeOutBack(t, 0.7))
-    const s1Alpha = tween(frame, 8, 26, easeOutQuint)
-    const s2 = tween(frame, 44, 70, (t) => easeOutBack(t, 0.7))
-    const s2Alpha = tween(frame, 44, 62, easeOutQuint)
-    const chat1 = tween(frame, 64, 82, (t) => easeOutBack(t, 0.9))
-    const chat2 = tween(frame, 80, 98, (t) => easeOutBack(t, 0.9))
-    const s3 = tween(frame, 90, 116, (t) => easeOutBack(t, 0.7))
-    const s3Alpha = tween(frame, 90, 108, easeOutQuint)
-    const linkPop = tween(frame, 108, 128, (t) => easeOutBack(t, 0.9))
-    const pulse = frame >= 126 ? ((frame - 126) % 36) / 36 : 0
-    const pulseScale = 1 + easeOutQuint(pulse) * 1.4
-    const pulseOpacity = frame >= 126 ? (1 - pulse) * 0.75 : 0
+    const titleIn = tween(frame, 6, 22, easeOutQuint)
+    const s1 = tween(frame, 8, 30, easeOutQuint)
+    const s2 = tween(frame, 68, 90, easeOutQuint)
+    const chat1 = tween(frame, 83, 98, (t) => easeOutBack(t, 0.8))
+    const chat2 = tween(frame, 98, 114, (t) => easeOutBack(t, 0.8))
+    const s3 = tween(frame, 128, 150, easeOutQuint)
+    const linkPop = tween(frame, 143, 160, (t) => easeOutBack(t, 0.8))
+    const pulse = frame >= 158 ? ((frame - 158) % 30) / 30 : 0
+    const pulseScale = 1 + easeOutQuint(pulse) * 1.35
+    const pulseOpacity = frame >= 158 ? (1 - pulse) * 0.72 : 0
 
     return {
       titleOpacity: titleIn,
-      titleY: (1 - titleIn) * 26,
-      s1Alpha,
-      s1Y: (1 - s1) * 44,
-      s1Scale: 0.95 + s1 * 0.05,
-      s2Alpha,
-      s2Y: (1 - s2) * 44,
-      s2Scale: 0.95 + s2 * 0.05,
+      titleY: (1 - titleIn) * 20,
+      s1Alpha: s1,
+      s1Y: (1 - s1) * 32,
+      s2Alpha: s2,
+      s2Y: (1 - s2) * 32,
       chat1Opacity: Math.min(1, chat1),
-      chat1Y: (1 - chat1) * 18,
+      chat1Y: (1 - chat1) * 16,
       chat2Opacity: Math.min(1, chat2),
-      chat2Y: (1 - chat2) * 18,
-      s3Alpha,
-      s3Y: (1 - s3) * 44,
-      s3Scale: 0.95 + s3 * 0.05,
+      chat2Y: (1 - chat2) * 16,
+      s3Alpha: s3,
+      s3Y: (1 - s3) * 32,
       linkOpacity: Math.min(1, linkPop),
       linkScale: 0.94 + linkPop * 0.06,
       pulseScale,
@@ -282,6 +291,8 @@ export const How = Timeline.define({
     const shortMcp = params.mcpUrl.replace("https://", "")
     return (
       <section {...stylex.attrs(styles.stage)}>
+        <div {...stylex.attrs(styles.vignette)} />
+
         <div
           {...stylex.attrs(
             styles.header,
@@ -299,10 +310,7 @@ export const How = Timeline.define({
               styles.cardBorder(
                 state.copied ? "rgba(255, 255, 255, 0.42)" : "rgba(255, 255, 255, 0.22)",
               ),
-              styles.motion(
-                derived.s1Alpha,
-                `translateY(${derived.s1Y}px) scale(${derived.s1Scale})`,
-              ),
+              styles.motion(derived.s1Alpha, `translateY(${derived.s1Y}px)`),
             )}
           >
             <span {...stylex.attrs(styles.num)}>1</span>
@@ -332,10 +340,7 @@ export const How = Timeline.define({
             {...stylex.attrs(
               styles.stepCard,
               styles.cardBorder("rgba(255, 255, 255, 0.28)"),
-              styles.motion(
-                derived.s2Alpha,
-                `translateY(${derived.s2Y}px) scale(${derived.s2Scale})`,
-              ),
+              styles.motion(derived.s2Alpha, `translateY(${derived.s2Y}px)`),
             )}
           >
             <span {...stylex.attrs(styles.num)}>2</span>
@@ -371,10 +376,7 @@ export const How = Timeline.define({
               styles.cardBorder(
                 state.linkLive ? "rgba(127, 217, 168, 0.52)" : "rgba(255, 255, 255, 0.22)",
               ),
-              styles.motion(
-                derived.s3Alpha,
-                `translateY(${derived.s3Y}px) scale(${derived.s3Scale})`,
-              ),
+              styles.motion(derived.s3Alpha, `translateY(${derived.s3Y}px)`),
             )}
           >
             <span {...stylex.attrs(styles.num)}>3</span>

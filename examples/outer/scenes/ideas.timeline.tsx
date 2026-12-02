@@ -7,10 +7,10 @@ import {
   FPS,
   HEIGHT,
   WIDTH,
-  easeInOutQuint,
   easeOutBack,
   easeOutQuint,
   steppedReel,
+  steppedReelVelocity,
   tween,
 } from "../tokens.ts"
 
@@ -21,6 +21,12 @@ export const IdeasMarker = Marker.TaggedEnum({
 })
 
 const styles = stylex.create({
+  svgDefs: {
+    position: "absolute",
+    width: 0,
+    height: 0,
+    pointerEvents: "none",
+  },
   stage: {
     position: "absolute",
     inset: 0,
@@ -254,10 +260,9 @@ const styles = stylex.create({
     height: 12,
     borderRadius: 999,
   },
-  motion: (opacity: number, transform: string) => ({ opacity, transform }),
-  fadeOnly: (opacity: number) => ({ opacity }),
   textColor: (color: string) => ({ color }),
-  trackX: (transform: string) => ({ transform }),
+  trackMove: (transform: string, filter: string) => ({ transform, filter }),
+  parallaxShift: (transform: string) => ({ transform }),
   mockTheme: (backgroundColor: string, borderColor: string, transform: string) => ({
     backgroundColor,
     borderColor,
@@ -276,11 +281,17 @@ const styles = stylex.create({
   dotStyle: (width: number, backgroundColor: string) => ({ width, backgroundColor }),
 })
 
+/**
+ * Shot 4 (0:18–0:28, 5 bars @ 120 BPM).
+ * Pure lateral truck (flat camera plane, zero artificial 3D trapezoid tilt) with real
+ * two-layer parallax between prompt copy and app cards + crisp velocity shutter blur
+ * only during the 20-frame beat-locked glides.
+ */
 export const Ideas = Timeline.define({
   name: "OuterIdeas",
   resolution: { width: WIDTH, height: HEIGHT },
   frameRate: FPS,
-  duration: 330,
+  duration: 316,
   params: Schema.Struct({}),
   state: Schema.Struct({
     extraStar: Schema.Boolean,
@@ -291,9 +302,9 @@ export const Ideas = Timeline.define({
 }).make({
   init: () => ({ extraStar: false, rsvpChosen: false, standupDone: false }),
   markers: () => [
-    Marker.at(56, IdeasMarker.StarAdded()),
-    Marker.at(162, IdeasMarker.RsvpUpdated()),
-    Marker.at(176, IdeasMarker.StandupUpdated()),
+    Marker.at(53, IdeasMarker.StarAdded()),
+    Marker.at(143, IdeasMarker.RsvpUpdated()),
+    Marker.at(158, IdeasMarker.StandupUpdated()),
   ],
   evolve: {
     StarAdded: ($) => $.evolve({ extraStar: true }),
@@ -301,26 +312,32 @@ export const Ideas = Timeline.define({
     StandupUpdated: ($) => $.evolve({ standupDone: true }),
   },
   derive: ({ frame }) => {
-    const enter = tween(frame, 0, 22, easeOutQuint)
-    const exit = 1 - tween(frame, 314, 330, easeInOutQuint)
-    // Smooth quintic 3-beat horizontal reel: Beat 0 (0..108), Beat 1 (108..216), Beat 2 (216..330)
-    const reel = steppedReel(frame, 0, 108, 28, 2)
+    // Beat-locked lateral truck: 90 frames (1.5 bars = 3.0s) per pair, 20-frame whip glide
+    const reel = steppedReel(frame, 8, 90, 20, 2)
+    const velocity = steppedReelVelocity(frame, 8, 90, 20, 2)
     const slideIdx = Math.min(2, Math.round(reel))
 
-    const yogaFill = 70 + tween(frame, 26, 78, easeOutQuint) * 15
-    const bookFill = 62 + tween(frame, 238, 288, easeOutQuint) * 38
-    const rsvpPop = frame >= 162 ? 0.9 + 0.1 * tween(frame, 162, 178, (t) => easeOutBack(t, 1.5)) : 1
+    const yogaFill = 70 + tween(frame, 26, 74, easeOutQuint) * 15
+    const bookFill = 62 + tween(frame, 212, 266, easeOutQuint) * 38
+    const rsvpPop =
+      frame >= 143 ? 0.9 + 0.1 * tween(frame, 143, 158, (t) => easeOutBack(t, 1.5)) : 1
 
     const dotWidths = [0, 1, 2].map((i) => {
       const dist = Math.max(0, 1 - Math.abs(reel - i))
       return 14 + dist * 46
     })
 
+    // True X-axis directional shutter blur (streaks strictly horizontally along the truck axis)
+    const promptLead = velocity * 26
+    const blurX = velocity * 14
+
     return {
-      stageOpacity: enter * exit,
-      headerY: (1 - enter) * 24,
       reel,
       slideIdx,
+      blurX,
+      trackTransform: `translateX(${-reel * 1728}px)`,
+      trackFilter: blurX > 0.25 ? "url(#outer-ideas-xblur)" : "none",
+      promptParallax: `translateX(${promptLead}px)`,
       yogaPct: yogaFill,
       yogaSpots: Math.round((yogaFill / 100) * 20),
       bookPct: bookFill,
@@ -333,8 +350,15 @@ export const Ideas = Timeline.define({
     const pairLabel =
       derived.slideIdx === 0 ? "01–02 / 06" : derived.slideIdx === 1 ? "03–04 / 06" : "05–06 / 06"
     return (
-      <section {...stylex.attrs(styles.stage, styles.fadeOnly(derived.stageOpacity))}>
-        <div {...stylex.attrs(styles.header, styles.motion(1, `translateY(${derived.headerY}px)`))}>
+      <section {...stylex.attrs(styles.stage)}>
+        <svg {...stylex.attrs(styles.svgDefs)} width={0} height={0}>
+          <defs>
+            <filter id="outer-ideas-xblur">
+              <feGaussianBlur in="SourceGraphic" stdDeviation={`${derived.blurX} 0.4`} />
+            </filter>
+          </defs>
+        </svg>
+        <div {...stylex.attrs(styles.header)}>
           <h2 {...stylex.attrs(styles.heading)}>Every one started as one sentence.</h2>
           <span {...stylex.attrs(styles.counter)}>{pairLabel}</span>
         </div>
@@ -343,13 +367,13 @@ export const Ideas = Timeline.define({
           <div
             {...stylex.attrs(
               styles.track,
-              styles.trackX(`translateX(${-derived.reel * 1728}px)`),
+              styles.trackMove(derived.trackTransform, derived.trackFilter),
             )}
           >
             {/* Slide 1: Saturday yoga + Chore chart */}
             <div {...stylex.attrs(styles.slide)}>
               <div {...stylex.attrs(styles.card)}>
-                <p {...stylex.attrs(styles.prompt)}>
+                <p {...stylex.attrs(styles.prompt, styles.parallaxShift(derived.promptParallax))}>
                   <span {...stylex.attrs(styles.quoteMark, styles.textColor("#3f6b48"))}>
                     &#8220;
                   </span>
@@ -387,7 +411,7 @@ export const Ideas = Timeline.define({
               </div>
 
               <div {...stylex.attrs(styles.card)}>
-                <p {...stylex.attrs(styles.prompt)}>
+                <p {...stylex.attrs(styles.prompt, styles.parallaxShift(derived.promptParallax))}>
                   <span {...stylex.attrs(styles.quoteMark, styles.textColor("#a86a12"))}>
                     &#8220;
                   </span>
@@ -438,7 +462,7 @@ export const Ideas = Timeline.define({
             {/* Slide 2: Elena & Sam + Standup */}
             <div {...stylex.attrs(styles.slide)}>
               <div {...stylex.attrs(styles.card)}>
-                <p {...stylex.attrs(styles.prompt)}>
+                <p {...stylex.attrs(styles.prompt, styles.parallaxShift(derived.promptParallax))}>
                   <span {...stylex.attrs(styles.quoteMark, styles.textColor("#a84962"))}>
                     &#8220;
                   </span>
@@ -516,7 +540,7 @@ export const Ideas = Timeline.define({
               </div>
 
               <div {...stylex.attrs(styles.card)}>
-                <p {...stylex.attrs(styles.prompt)}>
+                <p {...stylex.attrs(styles.prompt, styles.parallaxShift(derived.promptParallax))}>
                   <span {...stylex.attrs(styles.quoteMark, styles.textColor("#2f3b4c"))}>
                     &#8220;
                   </span>
@@ -556,7 +580,7 @@ export const Ideas = Timeline.define({
             {/* Slide 3: Maple Street Bakery + Chapter & Verse */}
             <div {...stylex.attrs(styles.slide)}>
               <div {...stylex.attrs(styles.card)}>
-                <p {...stylex.attrs(styles.prompt)}>
+                <p {...stylex.attrs(styles.prompt, styles.parallaxShift(derived.promptParallax))}>
                   <span {...stylex.attrs(styles.quoteMark, styles.textColor("#a2461f"))}>
                     &#8220;
                   </span>
@@ -597,7 +621,7 @@ export const Ideas = Timeline.define({
               </div>
 
               <div {...stylex.attrs(styles.card)}>
-                <p {...stylex.attrs(styles.prompt)}>
+                <p {...stylex.attrs(styles.prompt, styles.parallaxShift(derived.promptParallax))}>
                   <span {...stylex.attrs(styles.quoteMark, styles.textColor("#5b3a73"))}>
                     &#8220;
                   </span>

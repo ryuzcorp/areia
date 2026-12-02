@@ -5,11 +5,9 @@ import { Marker } from "areia"
 import { Timeline } from "areia/dom"
 import markSvg from "../assets/mark.svg"
 import markDither from "../assets/mark-dither.png"
-import { FPS, HEIGHT, WIDTH, easeInOutQuint, easeOutBack, easeOutQuint, tween } from "../tokens.ts"
+import { FPS, HEIGHT, WIDTH, easeOutQuint, tween } from "../tokens.ts"
 
-export const HookMarker = Marker.TaggedEnum({
-  ThesisEntered: {},
-})
+export const HookMarker = Marker.TaggedEnum({})
 
 const styles = stylex.create({
   stage: {
@@ -19,39 +17,6 @@ const styles = stylex.create({
     color: "#141310",
     fontFamily: '"Outer Sans", ui-sans-serif, system-ui, sans-serif',
     overflow: "hidden",
-  },
-  questionWrap: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
-    paddingLeft: 100,
-    paddingRight: 100,
-    textAlign: "center",
-  },
-  maskLine: {
-    overflow: "hidden",
-    paddingBottom: 10,
-    marginBottom: -10,
-  },
-  questionPrimary: {
-    margin: 0,
-    fontSize: 102,
-    fontWeight: 600,
-    lineHeight: 1.06,
-    letterSpacing: "-0.038em",
-    color: "#141310",
-  },
-  questionSecondary: {
-    margin: 0,
-    fontSize: 102,
-    fontWeight: 600,
-    lineHeight: 1.06,
-    letterSpacing: "-0.038em",
-    color: "#5d5a53",
   },
   thesisWrap: {
     position: "absolute",
@@ -129,18 +94,24 @@ const styles = stylex.create({
     left: 0,
     bottom: 0,
     height: 14,
+    width: "100%",
     backgroundColor: "#3d2ef2",
   },
-  motion: (opacity: number, transform: string) => ({ opacity, transform }),
-  fadeOnly: (opacity: number) => ({ opacity }),
-  barWidth: (width: string) => ({ width }),
+  parallax: (transform: string) => ({ transform }),
+  fade: (opacity: number, transform: string) => ({ opacity, transform }),
 })
 
+/**
+ * Shot 1 (0:00–0:04, 2 bars @ 120 BPM).
+ * Frame 0 is a finished cover poster (thumbnail-ready for X.com): locked-off static
+ * typography with one subtle, sealed depth drift between foreground copy and background
+ * dithered mark. Zero artificial 3D skew.
+ */
 export const Hook = Timeline.define({
   name: "OuterHook",
   resolution: { width: WIDTH, height: HEIGHT },
   frameRate: FPS,
-  duration: 180,
+  duration: 128,
   params: Schema.Struct({
     brand: Schema.String,
     url: Schema.String,
@@ -148,136 +119,58 @@ export const Hook = Timeline.define({
     headlineLine2: Schema.String,
     subline: Schema.String,
   }),
-  state: Schema.Struct({ thesis: Schema.Boolean }),
+  state: Schema.Struct({}),
   markers: HookMarker,
 }).make({
-  init: () => ({ thesis: false }),
-  markers: () => [Marker.at(74, HookMarker.ThesisEntered())],
-  evolve: {
-    ThesisEntered: ($) => $.evolve({ thesis: true }),
-  },
+  init: () => ({}),
   derive: ({ frame }) => {
-    const q1 = tween(frame, 4, 24, easeOutQuint)
-    const q2 = tween(frame, 22, 44, easeOutQuint)
-    const qOut = 1 - tween(frame, 58, 72, easeInOutQuint)
-    const brandIn = tween(frame, 75, 95, easeOutQuint)
-    const h1In = tween(frame, 80, 104, easeOutQuint)
-    const h2In = tween(frame, 90, 114, easeOutQuint)
-    const subIn = tween(frame, 104, 126, easeOutQuint)
-    const ditherSpring = tween(frame, 82, 114, (t) => easeOutBack(t, 0.9))
-    const ditherAlpha = tween(frame, 82, 108, easeOutQuint)
-    const bar = tween(frame, 82, 122, easeOutQuint)
-    const sceneOut = 1 - tween(frame, 166, 180, easeInOutQuint)
+    // One sealed, almost imperceptible slow push-in (1.000 -> 1.022) with true 2-plane parallax:
+    // background dithered mark shifts subtly slower than the foreground headline.
+    const p = tween(frame, 0, 120, easeOutQuint)
+    const fgScale = 1 + p * 0.022
+    const bgScale = 1 + p * 0.008
+    const bgShiftX = p * 14
+    const subReveal = 0.85 + tween(frame, 0, 18, easeOutQuint) * 0.15
     return {
-      q1Opacity: q1 * qOut,
-      q1Y: (1 - q1) * 112 - (1 - qOut) * 24,
-      q2Opacity: q2 * qOut,
-      q2Y: (1 - q2) * 112 - (1 - qOut) * 24,
-      brandOpacity: brandIn * sceneOut,
-      brandY: (1 - brandIn) * 26,
-      h1Opacity: h1In * sceneOut,
-      h1Y: (1 - h1In) * 140,
-      h2Opacity: h2In * sceneOut,
-      h2Y: (1 - h2In) * 140,
-      subOpacity: subIn * sceneOut,
-      subY: (1 - subIn) * 32,
-      ditherOpacity: ditherAlpha * 0.92 * sceneOut,
-      ditherScale: 0.92 + ditherSpring * 0.08,
-      barWidth: bar * 100,
-      barOpacity: sceneOut,
+      fgTransform: `scale(${fgScale})`,
+      bgTransform: `translateX(${bgShiftX}px) scale(${bgScale})`,
+      subOpacity: subReveal,
+      subY: (1 - subReveal) * 8,
     }
   },
-  view: ({ params, state, derived }) => (
+  view: ({ params, derived }) => (
     <section {...stylex.attrs(styles.stage)}>
-      {!state.thesis ? (
-        <div {...stylex.attrs(styles.questionWrap)}>
-          <div {...stylex.attrs(styles.maskLine)}>
-            <p
-              {...stylex.attrs(
-                styles.questionPrimary,
-                styles.motion(derived.q1Opacity, `translateY(${derived.q1Y}px)`),
-              )}
-            >
-              Your AI agent can write the app.
-            </p>
-          </div>
-          <div {...stylex.attrs(styles.maskLine)}>
-            <p
-              {...stylex.attrs(
-                styles.questionSecondary,
-                styles.motion(derived.q2Opacity, `translateY(${derived.q2Y}px)`),
-              )}
-            >
-              Where does it actually run?
-            </p>
-          </div>
+      <img
+        {...stylex.attrs(styles.ditherMark, styles.parallax(derived.bgTransform))}
+        src={markDither}
+        alt=""
+        width={400}
+        height={444}
+      />
+
+      <div {...stylex.attrs(styles.thesisWrap, styles.parallax(derived.fgTransform))}>
+        <div {...stylex.attrs(styles.brandRow)}>
+          <img {...stylex.attrs(styles.brandMark)} src={markSvg} alt="" width={62} height={62} />
+          <span {...stylex.attrs(styles.brandName)}>{params.brand}</span>
         </div>
-      ) : (
-        <>
-          <img
-            {...stylex.attrs(
-              styles.ditherMark,
-              styles.motion(derived.ditherOpacity, `scale(${derived.ditherScale})`),
-            )}
-            src={markDither}
-            alt=""
-            width={400}
-            height={444}
-          />
-          <div {...stylex.attrs(styles.thesisWrap)}>
-            <div
-              {...stylex.attrs(
-                styles.brandRow,
-                styles.motion(derived.brandOpacity, `translateY(${derived.brandY}px)`),
-              )}
-            >
-              <img {...stylex.attrs(styles.brandMark)} src={markSvg} alt="" width={62} height={62} />
-              <span {...stylex.attrs(styles.brandName)}>{params.brand}</span>
-            </div>
 
-            <h1 {...stylex.attrs(styles.heroTitle)}>
-              <div {...stylex.attrs(styles.maskLine)}>
-                <span
-                  {...stylex.attrs(
-                    styles.heroLine,
-                    styles.motion(derived.h1Opacity, `translateY(${derived.h1Y}px)`),
-                  )}
-                >
-                  {params.headlineLine1}
-                </span>
-              </div>
-              <div {...stylex.attrs(styles.maskLine)}>
-                <span
-                  {...stylex.attrs(
-                    styles.heroAccent,
-                    styles.motion(derived.h2Opacity, `translateY(${derived.h2Y}px)`),
-                  )}
-                >
-                  {params.headlineLine2}
-                </span>
-              </div>
-            </h1>
+        <h1 {...stylex.attrs(styles.heroTitle)}>
+          <span {...stylex.attrs(styles.heroLine)}>{params.headlineLine1}</span>
+          <span {...stylex.attrs(styles.heroAccent)}>{params.headlineLine2}</span>
+        </h1>
 
-            <p
-              {...stylex.attrs(
-                styles.subline,
-                styles.motion(derived.subOpacity, `translateY(${derived.subY}px)`),
-              )}
-            >
-              {params.subline}
-            </p>
-          </div>
+        <p
+          {...stylex.attrs(
+            styles.subline,
+            styles.fade(derived.subOpacity, `translateY(${derived.subY}px)`),
+          )}
+        >
+          {params.subline}
+        </p>
+      </div>
 
-          <div {...stylex.attrs(styles.urlTag, styles.fadeOnly(derived.subOpacity))}>{params.url}</div>
-          <div
-            {...stylex.attrs(
-              styles.bottomRule,
-              styles.barWidth(`${derived.barWidth}%`),
-              styles.fadeOnly(derived.barOpacity),
-            )}
-          />
-        </>
-      )}
+      <div {...stylex.attrs(styles.urlTag)}>{params.url}</div>
+      <div {...stylex.attrs(styles.bottomRule)} />
     </section>
   ),
 })
