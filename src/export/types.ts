@@ -1,4 +1,4 @@
-import type { AnyTimeline, FrameSample, Snapshot } from "../index.ts"
+import type { AnyTimeline, FrameSample, ResolvedAudioTrack, Snapshot } from "../index.ts"
 
 export interface FrameSize {
   readonly width: number
@@ -23,11 +23,27 @@ export interface Renderer {
 
 export interface VideoSink {
   readonly add: (frame: RenderedFrame, timestamp: number, duration: number) => Promise<void> // seconds
+  readonly addAudio?: ((buffer: AudioBuffer) => Promise<void>) | undefined
   readonly finish: () => Promise<void>
   readonly cancel: () => Promise<void>
 }
 
 export type VideoCodec = "avc" | "vp9" | "av1"
+export type AudioCodec = "aac" | "opus"
+
+export interface AudioEncodeSettings {
+  readonly codec: AudioCodec // default "aac" for mp4, "opus" for webm
+  readonly bitrate: number // bits/s; default 192_000
+  readonly sampleRate: number // Hz; default 48_000
+  readonly numberOfChannels: number // default 2
+}
+
+export const defaultAudioEncodeSettings: AudioEncodeSettings = {
+  codec: "aac",
+  bitrate: 192_000,
+  sampleRate: 48_000,
+  numberOfChannels: 2,
+}
 
 export interface EncodeSettings {
   readonly codec: VideoCodec // default "avc"
@@ -49,6 +65,15 @@ export interface ExportOptions {
   readonly to?: number | undefined // exclusive; default duration
   readonly signal?: AbortSignal | undefined
   readonly onFrame?: ((sample: FrameSample, index: number, total: number) => void | Promise<void>) | undefined // may throw to abort (hash checks)
+  /** Custom audio mixer override (defaults to `mixAudioTracks` via OfflineAudioContext). */
+  readonly mixAudio?:
+    | ((options: {
+        readonly tracks: ReadonlyArray<ResolvedAudioTrack>
+        readonly fromSeconds: number
+        readonly durationSeconds: number
+        readonly signal?: AbortSignal | undefined
+      }) => Promise<AudioBuffer>)
+    | undefined
 }
 
 export interface ExportReport {

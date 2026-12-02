@@ -1,3 +1,5 @@
+export { Audio } from "./audio.ts"
+export type { AudioTrack, AudioTrackInput, ResolvedAudioTrack } from "./audio.ts"
 export { Marker } from "./marker.ts"
 export type {
   MarkerConstructor,

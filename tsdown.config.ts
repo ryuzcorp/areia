@@ -27,6 +27,7 @@ export default defineConfig({
     "@stylexjs/unplugin",
     "playwright",
     "mediabunny",
+    "@mediabunny/aac-encoder",
     "vite",
   ],
 });

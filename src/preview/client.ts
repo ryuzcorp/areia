@@ -1,7 +1,6 @@
 import * as Effect from "effect/Effect";
 import { Video } from "areia";
-import type { FrameSample, Snapshot } from "areia";
-import type { AnyTimeline } from "areia";
+import type { AnyTimeline, FrameSample, ResolvedAudioTrack, Snapshot } from "areia";
 import { mount } from "areia/dom";
 import { exportToBuffer } from "areia/export";
 import type { RenderSurface, VideoCodec } from "areia/export";
@@ -213,9 +212,109 @@ function showFrame(index: number): void {
   );
 }
 
+let liveAudioCtx: AudioContext | null = null;
+let liveAudioNodes: AudioBufferSourceNode[] = [];
+const decodedAudioCache = new Map<string, Promise<AudioBuffer>>();
+
+function stopAudioPlayback(): void {
+  for (const node of liveAudioNodes) {
+    try {
+      node.stop();
+      node.disconnect();
+    } catch {
+      // Node may already have ended.
+    }
+  }
+  liveAudioNodes = [];
+}
+
+function loadAudioBuffer(ctx: AudioContext, src: string): Promise<AudioBuffer> {
+  const cached = decodedAudioCache.get(src);
+  if (cached !== undefined) return cached;
+  const pending = fetch(src)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
+      return res.arrayBuffer();
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes.slice(0)));
+  decodedAudioCache.set(src, pending);
+  return pending;
+}
+
+function gainAtTrackElapsed(track: ResolvedAudioTrack, elapsed: number): number {
+  let factor = 1;
+  if (track.fadeInSeconds > 0 && elapsed < track.fadeInSeconds) {
+    factor = Math.min(factor, Math.max(0, elapsed / track.fadeInSeconds));
+  }
+  const remaining = track.durationSeconds - elapsed;
+  if (track.fadeOutSeconds > 0 && remaining < track.fadeOutSeconds) {
+    factor = Math.min(factor, Math.max(0, remaining / track.fadeOutSeconds));
+  }
+  return track.volume * factor;
+}
+
+function startAudioPlayback(tracks: ReadonlyArray<ResolvedAudioTrack>, fromSeconds: number): void {
+  stopAudioPlayback();
+  if (tracks.length === 0 || typeof AudioContext === "undefined") return;
+  if (liveAudioCtx === null) liveAudioCtx = new AudioContext();
+  const ctx = liveAudioCtx;
+  if (ctx.state === "suspended") {
+    void ctx.resume();
+  }
+  const playSession = playOrigin;
+  for (const track of tracks) {
+    const clipEnd = track.startSeconds + track.durationSeconds;
+    if (clipEnd <= fromSeconds) continue;
+    void loadAudioBuffer(ctx, track.src)
+      .then((buffer) => {
+        if (!playing || playOrigin !== playSession || buffer.duration <= 0) return;
+        const currentTimelineTime = fromSeconds + (performance.now() - playSession) / 1000;
+        if (clipEnd <= currentTimelineTime) return;
+        const delay = Math.max(0, track.startSeconds - currentTimelineTime);
+        const clipElapsed = Math.max(0, currentTimelineTime - track.startSeconds);
+        let sourceOffset = track.offsetSeconds + clipElapsed;
+        let playDuration = track.durationSeconds - clipElapsed;
+        if (track.loop) {
+          sourceOffset = sourceOffset % buffer.duration;
+        } else {
+          if (sourceOffset >= buffer.duration) return;
+          playDuration = Math.min(playDuration, buffer.duration - sourceOffset);
+        }
+        if (playDuration <= 0) return;
+        const now = ctx.currentTime + delay;
+        const endAt = now + playDuration;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = track.loop;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(gainAtTrackElapsed(track, clipElapsed), now);
+        const fadeInAt = now + (track.fadeInSeconds - clipElapsed);
+        if (track.fadeInSeconds > 0 && fadeInAt > now && fadeInAt < endAt) {
+          gain.gain.linearRampToValueAtTime(gainAtTrackElapsed(track, track.fadeInSeconds), fadeInAt);
+        }
+        const fadeOutAt = now + (track.durationSeconds - track.fadeOutSeconds - clipElapsed);
+        if (track.fadeOutSeconds > 0 && fadeOutAt > now && fadeOutAt < endAt) {
+          gain.gain.linearRampToValueAtTime(
+            gainAtTrackElapsed(track, track.durationSeconds - track.fadeOutSeconds),
+            fadeOutAt,
+          );
+        }
+        gain.gain.linearRampToValueAtTime(gainAtTrackElapsed(track, clipElapsed + playDuration), endAt);
+        source.connect(gain);
+        gain.connect(ctx.destination);
+        source.start(now, sourceOffset, playDuration);
+        liveAudioNodes.push(source);
+      })
+      .catch(() => {
+        // Preview audio failures do not block visual scrubbing/playback.
+      });
+  }
+}
+
 function stopPlayback(): void {
   playing = false;
   cancelAnimationFrame(rafId);
+  stopAudioPlayback();
 }
 
 function tick(now: number): void {
@@ -236,6 +335,7 @@ function startPlayback(): void {
   playing = true;
   baseFrame = frame;
   playOrigin = performance.now();
+  startAudioPlayback(snapshot.audio, baseFrame / meta.frameRate);
   rafId = requestAnimationFrame(tick);
 }
 

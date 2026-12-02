@@ -1,6 +1,7 @@
 import { Video } from "areia"
 import type { AnyTimeline, FrameSample, Snapshot } from "areia"
 import { FrameOutOfRange } from "../errors.ts"
+import { mixAudioTracks } from "./audio.ts"
 import { ExportAborted, ExportUnsupported, RenderFailed } from "./errors.ts"
 import { mediabunnySink } from "./sink.ts"
 import { defaultEncodeSettings } from "./types.ts"
@@ -94,6 +95,25 @@ export const exportVideo = async (
       }
       hashes.push(sample.hash)
     }
+    if (snapshot.audio.length > 0 && sink.addAudio !== undefined) {
+      if (signal?.aborted === true) {
+        await cancelSink(sink)
+        throw new ExportAborted({ message: "export aborted before audio encoding" })
+      }
+      try {
+        const mixer = options.mixAudio ?? mixAudioTracks
+        const mixed = await mixer({
+          tracks: snapshot.audio,
+          fromSeconds: from / frameRate,
+          durationSeconds: total / frameRate,
+          signal,
+        })
+        await sink.addAudio(mixed)
+      } catch (error) {
+        await cancelSink(sink)
+        throw error
+      }
+    }
     await sink.finish()
     return { frames: total, hashes, renderer: renderer.id, codec: defaultEncodeSettings.codec }
   } finally {
@@ -121,7 +141,13 @@ export const exportToBuffer = async (
     storage.set(chunk, position)
     if (end > length) length = end
   }
-  const sink = await mediabunnySink({ size, frameRate, settings, write })
+  const sink = await mediabunnySink({
+    size,
+    frameRate,
+    settings,
+    audio: options.snapshot.audio.length > 0,
+    write,
+  })
   const report = await exportVideo({ ...options, sink })
   return {
     bytes: storage.slice(0, length),

@@ -8,6 +8,8 @@ import {
   ParamsInvalid,
   TimelineInvalid,
 } from "./errors.ts"
+import type { AudioTrack, ResolvedAudioTrack } from "./audio.ts"
+import { resolveAudioTracks } from "./audio.ts"
 import type { MarkerRule, PlacedMarker } from "./marker.ts"
 import type { KeyframeCurve, KeyframeInspection } from "./keyframes.ts"
 import type { AnyPrepareService } from "./prepare.ts"
@@ -112,6 +114,7 @@ export interface TimelineDefinition {
   >
   readonly init: (ctx: { readonly params: unknown; readonly prepared: Record<string, unknown> }) => unknown
   readonly placeMarkers: (ctx: { readonly params: unknown; readonly prepared: Record<string, unknown> }) => ReadonlyArray<PlacedMarker>
+  readonly placeAudio: (ctx: { readonly params: unknown; readonly prepared: Record<string, unknown> }) => ReadonlyArray<AudioTrack>
   readonly rules: ReadonlyArray<MarkerRule>
   readonly evolve: Readonly<Record<string, (self: Evolver, marker: unknown) => unknown>>
   readonly derive: (ctx: DeriveContext) => unknown
@@ -131,6 +134,7 @@ export interface Snapshot<Timeline = AnyTimeline> {
   readonly prepared: Record<string, unknown>
   readonly encoded: { readonly params: Json; readonly prepared: Record<string, Json> }
   readonly markers: ReadonlyArray<IndexedMarker>
+  readonly audio: ReadonlyArray<ResolvedAudioTrack>
 }
 
 export interface IndexedMarker {
@@ -526,6 +530,7 @@ const clipSnapshotFor = (child: AnyTimeline, params: unknown): Snapshot => {
     prepared: {},
     encoded: { params: encodedParams, prepared: {} },
     markers,
+    audio: [],
   }
   byParams.set(key, snapshot)
   return snapshot
@@ -638,7 +643,12 @@ const prepareCore = (timeline: AnyTimeline, rawParams: unknown): Effect.Effect<S
       catch: (error) =>
         error instanceof TimelineInvalid ? error : new TimelineInvalid({ message: messageOf(error, "evolve failed") }),
     })
-    return { timeline, params, prepared, encoded: { params: encodedParams, prepared: encodedPrepared }, markers }
+    const audio = yield* Effect.try({
+      try: () => resolveAudioTracks(def.placeAudio({ params, prepared }), def.duration, def.frameRate),
+      catch: (error) =>
+        error instanceof TimelineInvalid ? error : new TimelineInvalid({ message: `audio failed: ${messageOf(error, "unknown error")}` }),
+    })
+    return { timeline, params, prepared, encoded: { params: encodedParams, prepared: encodedPrepared }, markers, audio }
   })
 
 export const prepare = <S extends AnyTimeline>(
@@ -690,12 +700,14 @@ export const restore = <S extends AnyTimeline>(
       } catch (error) {
         throw new InputInvalid({ message: `encoded snapshot produced an invalid state: ${messageOf(error, "unknown error")}` })
       }
+      const audio = resolveAudioTracks(def.placeAudio({ params, prepared }), def.duration, def.frameRate)
       const snapshot: Snapshot<S> = {
         timeline,
         params,
         prepared,
         encoded: { params: record.params as Json, prepared: preparedRecord as Record<string, Json> },
         markers,
+        audio,
       }
       return snapshot
     },

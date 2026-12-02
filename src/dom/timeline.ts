@@ -4,6 +4,7 @@ import type { Schema } from "effect"
 import { pipeArguments } from "effect/Pipeable"
 import type { Pipeable } from "effect/Pipeable"
 import { TimelineInvalid } from "../errors.ts"
+import type { AudioTrack } from "../audio.ts"
 import type { MarkerRule, PlacedMarker } from "../marker.ts"
 import type { Keyframe, KeyframeCurve } from "../keyframes.ts"
 import { curve } from "../keyframes.ts"
@@ -88,6 +89,9 @@ export interface TimelineHandlers<P, S, M, KF, PREP, D, GEN> {
   readonly markers?:
     | ((ctx: { readonly params: P; readonly prepared: PreparedOf<PREP> }) => ReadonlyArray<PlacedMarker<MarkerUnionOf<M>>>)
     | undefined
+  readonly audio?:
+    | ((ctx: { readonly params: P; readonly prepared: PreparedOf<PREP> }) => ReadonlyArray<AudioTrack>)
+    | undefined
   readonly rules?: ReadonlyArray<MarkerRule> | undefined
   readonly evolve?: EvolveMap<M, S, P, PREP> | undefined
   readonly derive?: ((ctx: DeriveContext<P, PreparedOf<PREP>, S, KeyframesValues<KF>>) => D) | undefined
@@ -159,6 +163,9 @@ interface ErasedHandlers {
   readonly markers?:
     | ((ctx: { readonly params: unknown; readonly prepared: Record<string, unknown> }) => ReadonlyArray<PlacedMarker>)
     | undefined
+  readonly audio?:
+    | ((ctx: { readonly params: unknown; readonly prepared: Record<string, unknown> }) => ReadonlyArray<AudioTrack>)
+    | undefined
   readonly rules?: ReadonlyArray<MarkerRule> | undefined
   readonly evolve?: Record<string, (self: Evolver, marker: unknown) => unknown> | undefined
   readonly derive?: ((ctx: DeriveContext) => unknown) | undefined
@@ -215,6 +222,7 @@ const buildDefinition = (spec: ErasedSpec, handlers: ErasedHandlers): TimelineDe
     prepares: spec.prepares ?? {},
     init: handlers.init,
     placeMarkers: handlers.markers ?? (() => []),
+    placeAudio: handlers.audio ?? (() => []),
     rules: handlers.rules ?? [],
     evolve: handlers.evolve ?? {},
     derive: handlers.derive ?? (() => ({})),

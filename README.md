@@ -26,9 +26,11 @@ bunx playwright install chromium
 Encoding runs on WebCodecs, which only exists in secure contexts (`https:` or
 `http://localhost` / `http://127.0.0.1`); the server host serves its bundle
 from `http://127.0.0.1` for exactly this reason. Available there at 1080p30:
-H.264 High (`avc1.640028`), VP9 and AV1 (no HEVC); no AAC encoder, so output
-is silent. `ffprobe` (from an FFmpeg install) is handy for checking outputs but
-is never part of the pipeline.
+H.264 High (`avc1.640028`), VP9 and AV1 (no HEVC); audio mixes deterministically
+via `OfflineAudioContext` and encodes to AAC-LC (native WebCodecs when available,
+with `@mediabunny/aac-encoder` WASM fallback for MP4) or Opus (for WebM).
+`ffprobe` (from an FFmpeg install) is handy for checking outputs but is never
+part of the pipeline.
 
 Pinned versions: effect 4.1.7, alchemy and @alchemy.run/domain 2.0.0-beta.87,
 @stylexjs/stylex and @stylexjs/unplugin 0.19.2, vite 8.4.0, mediabunny 1.66.5,
@@ -86,6 +88,11 @@ const WithData = Timeline.define({
 }).pipe(Timeline.provide(ReleaseLookup.layer))
 ```
 
+- **Audio.** `audio: ({ params, prepared }) => [Audio.track({ src, start, duration,
+  offset, volume, fadeIn, fadeOut, loop })]` attaches soundtrack or sound-effect
+  tracks to a timeline. Tracks play synced to the playhead in `areia dev` and are
+  mixed deterministically with `OfflineAudioContext` and encoded into the exported
+  MP4 (AAC-LC) or WebM (Opus).
 - **Generators.** `Generator.make({ state, seed, init, step,
   checkpointEvery })` runs a seeded particle-style generator alongside the
   marker fold: `init` builds the state, `step` advances it one frame with a seeded
@@ -99,28 +106,25 @@ const WithData = Timeline.define({
   disagrees; `inspect` and `replay` re-hash every frame with the frozen
   evaluator first and fail on the first mismatch.
 
-## Release example
+## Outer example
 
-`examples/release/` is the end-to-end demo: `release.timeline.tsx` (timeline),
-`release.json` (params), `release.css` plus `assets/` (font, mark, license).
-`examples/launch/` composes it: `intro.timeline.tsx` (a 60-frame sparks intro),
-`launch.timeline.tsx` (the 165-frame composition), `launch.json` (params).
+`examples/outer/` is the end-to-end demo: `outer.timeline.tsx` (the 1,530-frame,
+51-second composition), six modular scene timelines under `scenes/`,
+`outer.json` (params), `outer.css`, `tokens.ts`, plus `assets/` (Geist fonts,
+marks, and soundtrack).
 
 ```bash
-areia dev examples/release/release.timeline.tsx --params examples/release/release.json
-areia render examples/release/release.timeline.tsx --params examples/release/release.json --out out/release.mp4
-areia dev examples/launch/launch.timeline.tsx --params examples/launch/launch.json
-areia render examples/launch/launch.timeline.tsx --params examples/launch/launch.json --out out/launch.mp4
-areia inspect out/release.areia/render.json --frame 9
-areia replay out/release.areia/render.json --frame 9 --out out/frame-009.png
-areia replay out/release.areia/render.json --out out/release-copy.mp4
+areia dev examples/outer/outer.timeline.tsx --params examples/outer/outer.json
+areia render examples/outer/outer.timeline.tsx --params examples/outer/outer.json --out out/outer.mp4
+areia inspect out/outer.areia/render.json --frame 404
+areia replay out/outer.areia/render.json --frame 404 --out out/frame-404.png
+areia replay out/outer.areia/render.json --out out/outer-copy.mp4
 ```
 
-The release timeline's only named keyframes are `entrance`, a two-keyframe fade from 0
-to 1 over frames 0–18. `LabelShown` fires at frame 24 and flips `state.label`,
-swapping the non-breaking-space placeholder for the product name; a rule derives `Pulsed`
-(strength 1) twelve frames later, which folds into `state.pulse` but never
-reaches the view, so it affects no pixels.
+`outer.timeline.tsx` composes six child timelines (`Hook`, `Deploy`, `Ideas`,
+`Included`, `How`, `Closing`), drives build steps and live UI updates with
+markers + `evolve`, animates floating dither pixels with a seeded `Generator`,
+and attaches a soundtrack with `Audio.track`.
 
 `areia dev` opens the Areia viewer: play, pause, previous/next frame stepping, a
 scrubber, a readout with frame, timecode and sample hash, a marker index (every
@@ -153,7 +157,7 @@ const { bytes, mimeType } = await exportToBuffer({
 ```
 
 `areia render` freezes the prepared input and the built bundle into the replay
-directory `out/release.areia/` (a `render.json` manifest plus `bundle/`). The
+directory `out/outer.areia/` (a `render.json` manifest plus `bundle/`). The
 server render runs the same export pipeline as the viewer, in pinned headless
 Chromium 159: the frozen browser bundle exposes the export over a host protocol
 and Mediabunny muxes the encoded chunks into `<out>.partial`, renamed on success.
@@ -162,10 +166,6 @@ records it in `render.json`; `replay` re-encodes with that recorded codec. The d
 from the frozen headless bundle without starting Chromium, and `replay`
 re-renders a single PNG or the full MP4 from the saved manifest without touching
 the source project.
-
-The `Areia Demo` font face in `release.css` loads
-`assets/DejaVuSans.ttf`; the redistribution license sits next to the font at
-`assets/DejaVu-LICENSE`.
 
 ### `render.json` fields
 

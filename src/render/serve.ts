@@ -15,6 +15,13 @@ const CONTENT_TYPES: Record<string, string> = {
   ".ttf": "font/ttf",
   ".woff2": "font/woff2",
   ".json": "application/json",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".flac": "audio/flac",
+  ".wasm": "application/wasm",
 };
 
 function contentType(path: string): string {

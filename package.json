@@ -61,13 +61,14 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "bun test",
-    "example": "bun src/cli.ts dev examples/release/release.timeline.tsx --params examples/release/release.json"
+    "example": "bun src/cli.ts dev examples/outer/outer.timeline.tsx --params examples/outer/outer.json"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
     "@alchemy.run/domain": "2.0.0-beta.87",
+    "@mediabunny/aac-encoder": "^1.66.5",
     "@stylexjs/stylex": "0.19.2",
     "@stylexjs/unplugin": "0.19.2",
     "alchemy": "2.0.0-beta.87",

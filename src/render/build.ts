@@ -107,6 +107,24 @@ function readPlaywrightVersion(_pkgRoot: string): string {
 
 /** Playwright version for the manifest renderer block. */
 
+const AUDIO_ASSET_RE = /\.(?:mp3|wav|ogg|m4a|aac|flac)(?:\?.*)?$/i;
+
+/**
+ * Headless Node evaluation (`inspect`, `checksums`) only reads track metadata
+ * and never decodes audio bytes. Stub audio imports so Vite lib mode does not
+ * base64-inline multi-megabyte tracks into `bundle/headless.mjs`.
+ */
+function headlessAudioStub(): Plugin {
+  return {
+    name: "areia-headless-audio-stub",
+    enforce: "pre",
+    load(id) {
+      if (!AUDIO_ASSET_RE.test(id)) return undefined;
+      return `export default ${JSON.stringify(id.split(/[\\/]/).pop() ?? id)};\n`;
+    },
+  };
+}
+
 async function buildHeadlessBundle(
   timelineAbs: string,
   bundleDir: string,
@@ -124,12 +142,12 @@ async function buildHeadlessBundle(
       publicDir: false,
       resolve: { alias: inRepoSource ? sourceAliases(pkgRoot) : [] },
       oxc: { jsx: { runtime: "automatic", importSource: "areia/dom" } },
-      plugins: [areiaResolvePackage(pkgRoot), stylexPlugin()],
+      plugins: [areiaResolvePackage(pkgRoot), headlessAudioStub(), stylexPlugin()],
       build: {
         outDir: bundleDir,
         emptyOutDir: false,
         minify: false,
-        assetsInlineLimit: 100 * 1024 * 1024,
+        assetsInlineLimit: 64 * 1024,
         lib: {
           entry,
           formats: ["es"],
@@ -196,6 +214,7 @@ window.__areia = {
       size: { width: timeline.resolution.width, height: timeline.resolution.height },
       frameRate: timeline.frameRate,
       settings: { ...defaultEncodeSettings, ...args.settings },
+      audio: snapshot.audio.length > 0,
       write: (chunk, position) => window.__areiaWrite(toBase64(chunk), position),
     });
     try {
