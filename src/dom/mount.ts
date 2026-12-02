@@ -14,6 +14,8 @@ const SVG_TAGS: Record<string, true> = {
   text: true,
   tspan: true,
   defs: true,
+  filter: true,
+  feGaussianBlur: true,
   use: true,
   symbol: true,
   clipPath: true,

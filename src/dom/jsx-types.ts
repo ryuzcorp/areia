@@ -579,6 +579,16 @@ export namespace JSX {
     polygon: SVGAttributes;
     g: SVGAttributes;
     defs: SVGAttributes;
+    filter: SVGAttributes & {
+      filterUnits?: Attr;
+      primitiveUnits?: Attr;
+      colorInterpolationFilters?: Attr;
+    };
+    feGaussianBlur: SVGAttributes & {
+      in?: Attr;
+      stdDeviation?: number | string;
+      edgeMode?: Attr;
+    };
     use: SVGAttributes & { href?: Attr };
     foreignObject: SVGAttributes;
     symbol: SVGAttributes;
